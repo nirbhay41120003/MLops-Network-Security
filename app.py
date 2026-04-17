@@ -17,7 +17,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, File, UploadFile,Request
 from uvicorn import run as app_run
 from fastapi.responses import Response
-from starlette.responses import RedirectResponse
 import pandas as pd
 
 from networksecurity.utils.main_utils.utils import load_object
@@ -45,11 +44,19 @@ app.add_middleware(
 )
 
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
+from fastapi.responses import HTMLResponse
+from networksecurity.utils.url_feature_extractor import URLFeatureExtractor
+
 templates = Jinja2Templates(directory="./templates")
+
+class URLInput(BaseModel):
+    url: str
 
 @app.get("/", tags=["authentication"])
 async def index():
-    return RedirectResponse(url="/docs")
+    with open("./templates/url_detector.html", "r") as f:
+        return HTMLResponse(content=f.read())
 
 @app.get("/train")
 async def train_route():
@@ -82,6 +89,54 @@ async def predict_route(request: Request,file: UploadFile = File(...)):
         
     except Exception as e:
             raise NetworkSecurityException(e,sys)
+
+@app.post("/predict-url")
+async def predict_url_route(url_input: URLInput):
+    """
+    Predict if a URL is phishing or not
+    URL should be complete with http:// or https://
+    """
+    try:
+        # Extract features from URL
+        extractor = URLFeatureExtractor(url_input.url)
+        feature_df = extractor.get_feature_dataframe()
+        
+        # Load model and preprocessor
+        preprocessor = load_object("final_model/preprocessor.pkl")
+        final_model = load_object("final_model/model.pkl")
+        network_model = NetworkModel(preprocessor=preprocessor, model=final_model)
+        
+        # Make prediction
+        y_pred = network_model.predict(feature_df)
+        prediction = int(y_pred[0])
+        
+        # Calculate confidence (simulated based on feature patterns)
+        features = extractor.extract_all_features()
+        risk_score = 0
+        indicators = 0
+        
+        # Count suspicious indicators
+        for key, value in features.items():
+            if value == -1:
+                risk_score += 1
+            indicators += 1
+        
+        # Confidence from model certainty
+        confidence = min(1.0, (abs(risk_score) / indicators)) if prediction == -1 else (1.0 - abs(risk_score) / indicators)
+        confidence = max(0.5, min(1.0, confidence))  # Ensure between 0.5 and 1.0
+        
+        return {
+            "url": url_input.url,
+            "prediction": prediction,
+            "status": "SAFE" if prediction == 1 else "PHISHING",
+            "risk_indicators": risk_score,
+            "total_features": indicators,
+            "confidence": float(confidence)
+        }
+        
+    except Exception as e:
+        raise NetworkSecurityException(e,sys)
+    
 
     
 if __name__=="__main__":

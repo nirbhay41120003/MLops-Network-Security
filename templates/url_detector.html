@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phishing URL Detector - Network Security ML</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+        }
+
+        .container-main {
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .card-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        .card-container:hover {
+            transform: translateY(-5px);
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .card-header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .card-header p {
+            font-size: 1em;
+            opacity: 0.9;
+            margin: 0;
+        }
+
+        .card-body {
+            padding: 40px;
+        }
+
+        .input-group {
+            margin-bottom: 30px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .input-group small {
+            display: block;
+            margin-top: 8px;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .btn-check, .btn-clear {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-check {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-check:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-check:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-clear {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-clear:hover {
+            background: #e0e0e0;
+        }
+
+        .result-container {
+            display: none;
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 5px solid #667eea;
+            background: #f8f9fa;
+        }
+
+        .result-container.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result-safe {
+            border-left-color: #28a745;
+            background: #d4edda;
+        }
+
+        .result-danger {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+        }
+
+        .result-title {
+            font-size: 1.3em;
+            font-weight: 700;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .result-safe .result-title {
+            color: #155724;
+        }
+
+        .result-danger .result-title {
+            color: #721c24;
+        }
+
+        .result-icon {
+            font-size: 1.5em;
+        }
+
+        .result-url {
+            word-break: break-all;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.95em;
+        }
+
+        .result-confidence {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .progress-bar-custom {
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .confidence-safe {
+            background: linear-gradient(90deg, #28a745 0%, #20c997 100%);
+        }
+
+        .confidence-danger {
+            background: linear-gradient(90deg, #dc3545 0%, #fd7e14 100%);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner-border {
+            color: #667eea;
+        }
+
+        .error-message {
+            display: none;
+            padding: 15px;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 8px;
+            color: #721c24;
+            margin-bottom: 20px;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .info-box {
+            background: #e7f3ff;
+            border: 1px solid #b3d9ff;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+            color: #004085;
+            font-size: 0.95em;
+        }
+
+        .info-box strong {
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .card-header h1 {
+                font-size: 1.5em;
+            }
+
+            .card-body {
+                padding: 20px;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-main">
+        <div class="card-container">
+            <div class="card-header">
+                <h1><i class="fas fa-shield-alt"></i> Phishing URL Detector</h1>
+                <p>Advanced Machine Learning for Network Security</p>
+            </div>
+
+            <div class="card-body">
+                <div class="error-message" id="errorMessage"></div>
+
+                <div class="input-group">
+                    <label for="urlInput">
+                        <i class="fas fa-link"></i> Enter Website URL
+                    </label>
+                    <input 
+                        type="url" 
+                        id="urlInput" 
+                        placeholder="https://example.com" 
+                        autocomplete="off"
+                    >
+                    <small>Enter the complete URL including http:// or https://</small>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn-check" id="checkBtn" onclick="checkURL()">
+                        <i class="fas fa-check-circle"></i> Check URL
+                    </button>
+                    <button class="btn-clear" id="clearBtn" onclick="clearForm()">
+                        <i class="fas fa-times-circle"></i> Clear
+                    </button>
+                </div>
+
+                <div class="loading" id="loading">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p style="margin-top: 10px; color: #667eea;">Analyzing URL...</p>
+                </div>
+
+                <div class="result-container" id="resultContainer">
+                    <div class="result-title" id="resultTitle"></div>
+                    <div class="result-url" id="resultUrl"></div>
+                    <div class="result-confidence" id="resultConfidence"></div>
+                </div>
+
+                <div class="info-box">
+                    <strong>How it works:</strong>
+                    <ul style="margin: 0; padding-left: 20px;">
+                        <li>Analyzes URL structure and patterns</li>
+                        <li>Checks for common phishing indicators</li>
+                        <li>Uses Machine Learning for accurate predictions</li>
+                        <li>Trained on 10,000+ URLs</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function validateURL(str) {
+            try {
+                new URL(str);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('show');
+            setTimeout(() => {
+                errorDiv.classList.remove('show');
+            }, 5000);
+        }
+
+        async function checkURL() {
+            const url = document.getElementById('urlInput').value.trim();
+            const checkBtn = document.getElementById('checkBtn');
+            const loading = document.getElementById('loading');
+            const resultContainer = document.getElementById('resultContainer');
+
+            // Validation
+            if (!url) {
+                showError('Please enter a URL');
+                return;
+            }
+
+            if (!validateURL(url)) {
+                showError('Please enter a valid URL (e.g., https://example.com)');
+                return;
+            }
+
+            // Show loading
+            loading.classList.add('show');
+            resultContainer.classList.remove('show');
+            checkBtn.disabled = true;
+
+            try {
+                const response = await fetch('/predict-url', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url: url })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || 'Prediction failed');
+                }
+
+                const result = await response.json();
+                displayResult(url, result);
+
+            } catch (error) {
+                console.error('Error:', error);
+                showError('Error analyzing URL: ' + error.message);
+            } finally {
+                loading.classList.remove('show');
+                checkBtn.disabled = false;
+            }
+        }
+
+        function displayResult(url, result) {
+            const resultContainer = document.getElementById('resultContainer');
+            const resultTitle = document.getElementById('resultTitle');
+            const resultUrl = document.getElementById('resultUrl');
+            const resultConfidence = document.getElementById('resultConfidence');
+
+            const prediction = result.prediction;
+            const isSafe = prediction === 1;
+
+            // Update container class
+            resultContainer.classList.remove('result-safe', 'result-danger');
+            resultContainer.classList.add(isSafe ? 'result-safe' : 'result-danger');
+
+            // Update title
+            const icon = isSafe ? 
+                '<i class="fas fa-check-circle result-icon"></i>' : 
+                '<i class="fas fa-exclamation-circle result-icon"></i>';
+            const status = isSafe ? '✓ Website appears SAFE' : '⚠ WARNING: Potential Phishing';
+            resultTitle.innerHTML = icon + status;
+
+            // Update URL display
+            resultUrl.textContent = 'URL: ' + url;
+
+            // Update confidence
+            const confidence = Math.round(result.confidence * 100);
+            const confidenceClass = isSafe ? 'confidence-safe' : 'confidence-danger';
+            resultConfidence.innerHTML = `
+                <span>Confidence: ${confidence}%</span>
+                <div style="flex: 1; height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden;">
+                    <div class="progress-bar-custom ${confidenceClass}" style="width: ${confidence}%"></div>
+                </div>
+            `;
+
+            resultContainer.classList.add('show');
+        }
+
+        function clearForm() {
+            document.getElementById('urlInput').value = '';
+            document.getElementById('resultContainer').classList.remove('show');
+            document.getElementById('errorMessage').classList.remove('show');
+            document.getElementById('urlInput').focus();
+        }
+
+        // Allow Enter key to check URL
+        document.getElementById('urlInput').addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                checkURL();
+            }
+        });
+
+        // Focus on input on page load
+        window.addEventListener('load', function() {
+            document.getElementById('urlInput').focus();
+        });
+    </script>
+</body>
+</html>
